@@ -79,8 +79,27 @@ def main():
     ex.add_argument("--input",required=True)
     ex.add_argument("--trace",required=True)
     sub.add_parser("contract-check")
+    pm=sub.add_parser("models")
+    pm.add_argument("--root",default=".")
+    pm.add_argument("--registry",default="config/physical_models")
+    ps=pm.add_subparsers(dest="action",required=True)
+    ps.add_parser("list")
+    for action in ("inspect","validate"):
+        ps.add_parser(action).add_argument("id")
+    ps.add_parser("import").add_argument("source")
+    ps.add_parser("draft-reference").add_argument("output")
     a=p.parse_args()
-    if a.cmd=="demo":
+    if a.cmd=="models":
+        from .physical_models import PhysicalRegistry,import_manifest,draft_reference
+        try:
+            if a.action=="import":result=import_manifest(a.source,a.registry,a.root)
+            elif a.action=="draft-reference":result=draft_reference(a.root,a.output)
+            else:
+                registry=PhysicalRegistry(a.registry,a.root)
+                result=registry.list() if a.action=="list" else getattr(registry,a.action)(a.id)
+            print(json.dumps(result,indent=2))
+        except (ValueError,TypeError,KeyError,OSError) as exc:raise SystemExit(str(exc))
+    elif a.cmd=="demo":
         demo(a.scenario,a.outbox)
     elif a.cmd=="dynamic-demo":
         dynamic_demo(a.scenario,a.trace)

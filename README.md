@@ -223,3 +223,7 @@ Shared live stationary sensor evidence feeds A*, local trajectory sampling, DDS 
 ## License
 
 Repository code is distributed under Apache License 2.0; see LICENSE and NOTICE. Third-party components, datasets and models retain their own terms.
+
+## Physical Model Integration Framework
+
+Phase 1: declarative local model registry, primary asset digest validation and read-only adapter contract. See [integration guide](docs/physical-model-integration.md). No live adapter or flight validation implied.
