@@ -88,17 +88,30 @@ def main():
         ps.add_parser(action).add_argument("id")
     ps.add_parser("import").add_argument("source")
     ps.add_parser("draft-reference").add_argument("output")
+    ps.add_parser("inspect-asset").add_argument("path")
+    launch=ps.add_parser("prepare-launch")
+    launch.add_argument("id")
+    launch.add_argument("--model-name",required=True)
+    launch.add_argument("--output",required=True)
+    launch.add_argument("--domain",type=int,default=84)
     a=p.parse_args()
     if a.cmd=="models":
         from .physical_models import PhysicalRegistry,import_manifest,draft_reference
         try:
             if a.action=="import":result=import_manifest(a.source,a.registry,a.root)
             elif a.action=="draft-reference":result=draft_reference(a.root,a.output)
+            elif a.action=="inspect-asset":
+                from .physical_assets import inspect_asset
+                result=inspect_asset(a.path)
+            elif a.action=="prepare-launch":
+                from .physical_launch import prepare
+                registry=PhysicalRegistry(a.registry,a.root)
+                result=prepare(registry.inspect(a.id),a.root,a.output,a.model_name,a.domain)
             else:
                 registry=PhysicalRegistry(a.registry,a.root)
                 result=registry.list() if a.action=="list" else getattr(registry,a.action)(a.id)
             print(json.dumps(result,indent=2))
-        except (ValueError,TypeError,KeyError,OSError) as exc:raise SystemExit(str(exc))
+        except (ValueError,TypeError,KeyError,OSError,SyntaxError) as exc:raise SystemExit(str(exc))
     elif a.cmd=="demo":
         demo(a.scenario,a.outbox)
     elif a.cmd=="dynamic-demo":

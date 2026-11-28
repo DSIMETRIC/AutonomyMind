@@ -11,3 +11,13 @@ python3 -m autonomymind_runtime.cli models inspect gazebo-multirotor-reference
 python3 -m autonomymind_runtime.cli models validate gazebo-multirotor-reference
 ```
 For older host Python use the Python 3.12 Docker runtime, mounting a writable registry and using the image's bundled asset tree. No launch or actuator command is exposed. Reference manifest limits and declared interfaces are illustrative and must be verified against the actual simulator. Next: structured asset parser, dependency lock, live ROS2 adapter, sensor/frame tests, dynamics and RTA gate.
+
+## Phase 2 — manifest-driven Gazebo launch preparation
+`models inspect-asset PATH` inventories SDF/URDF links, joints, masses, sensors, plugins and explicit odometry topics. It does not infer safe physical limits or parse Xacro. `models prepare-launch ID --model-name NAME --output DIR` validates the registered digest and creates a self-contained world copy, read-only bridge and Compose configuration. The directory must not already exist. Only a single SDF world with no includes/URI assets, allowlisted plugin filenames and a named dynamic model with explicit odometry is accepted. Plugin allowlisting is not a security sandbox; use reviewed assets only. No command bridge is generated. This is launch preparation, not automatic process execution or physics validation.
+
+```bash
+python3 -m autonomymind_runtime.cli models inspect-asset simulation/gazebo/worlds/multirotor_reference.sdf
+python3 -m autonomymind_runtime.cli models prepare-launch gazebo-multirotor-reference --model-name drone --output /tmp/pmif-drone
+docker compose -p pmif-drone -f /tmp/pmif-drone/compose.json up -d
+```
+The image autonomymind/gazebo:dev must be built separately. Observe odometry with domain 84 in the bridge container. The experimental airborne drone can fall before any controller setpoint; this is not a hover test. Live telemetry adapter, sensor bridges, dynamics validation, RTA and execution gate remain pending.
