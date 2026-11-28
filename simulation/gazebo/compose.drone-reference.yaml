@@ -1,0 +1,12 @@
+# Experimental physical model, no autonomous command producer.
+services:
+  gazebo:
+    environment:
+      ROS_DOMAIN_ID: "84"
+      GZ_PARTITION: autonomymind_drone_reference
+    command: ["bash","-lc","source /opt/ros/jazzy/setup.bash && gz sim -s -r /gazebo/worlds/multirotor_reference.sdf"]
+  bridge:
+    environment:
+      ROS_DOMAIN_ID: "84"
+      GZ_PARTITION: autonomymind_drone_reference
+    command: ["bash","-lc","source /opt/ros/jazzy/setup.bash && ros2 run ros_gz_bridge parameter_bridge --ros-args -p config_file:=/gazebo/drone_bridge.yaml"]
