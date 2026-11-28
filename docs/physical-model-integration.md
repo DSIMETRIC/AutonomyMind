@@ -24,3 +24,6 @@ The image autonomymind/gazebo:dev must be built separately. Observe odometry wit
 
 ## Physics dependency preflight
 The generated Gazebo launch command checks each allowlisted SDF plugin against installed Harmonic shared libraries and runs ldd before starting gz sim. Missing/unresolved libraries block startup. This check is not a loader/class ABI or motor configuration test; inspect Gazebo logs after startup. The multicopter controller filename is corrected to gz-sim-multicopter-control-system. Regenerate the manifest and launch bundle after the asset digest changes. Use a fresh output directory and stop the old project first.
+
+### ROS vendor dependency discovery
+The first preflight incorrectly rejected installed libraries in ROS Jazzy's nested gz_sim_vendor prefix (operator observed Gazebo 8.15.0). Discovery now includes environment plugin/library paths, AMENT prefixes and ROS vendor lib directories, reports search roots and distinguishes missing libraries from unresolved loader dependencies. Rebuild the Gazebo image; existing v2 bundles already call the preflight and need not be regenerated. Version-flexible filename discovery is not ABI validation. Rerun pending.

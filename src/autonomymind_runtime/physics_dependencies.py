@@ -19,12 +19,24 @@ def required_plugins(world):
 
 def library_candidates(name,roots):
     suffix=name.removeprefix("gz-sim-")
-    pattern=re.compile(r"libgz-sim(?:8)?-"+re.escape(suffix)+r"\.so(?:\.\d+)*$")
+    pattern=re.compile(r"libgz-sim(?:[0-9]+)?-"+re.escape(suffix)+r"\.so(?:\.\d+)*$")
     return sorted({p.resolve() for root in roots if root.is_dir() for p in root.rglob("libgz-sim*"+suffix+".so*") if pattern.fullmatch(p.name) and p.is_file()})
+
+def discovery_roots():
+    """Find system libraries and ROS vendor prefixes without fixing a ROS distro."""
+    roots=[Path("/usr/lib"),Path("/usr/local/lib")]
+    for key in ("GZ_SIM_SYSTEM_PLUGIN_PATH","LD_LIBRARY_PATH"):
+        roots.extend(Path(p) for p in os.environ.get(key,"").split(os.pathsep) if p and Path(p).is_absolute())
+    prefixes=[Path(p) for p in os.environ.get("AMENT_PREFIX_PATH","").split(os.pathsep) if p and Path(p).is_absolute()]
+    prefixes.extend(Path("/opt/ros").glob("*"))
+    for prefix in prefixes:
+        roots.append(prefix/"lib")
+        roots.extend(p/"lib" for p in (prefix/"opt").glob("gz*_vendor"))
+    return sorted({p.resolve() for p in roots if p.is_dir()})
 
 def preflight(world,roots=None,check=None):
     if roots is None:
-        roots=[Path("/usr/lib"),Path("/usr/local/lib"),Path("/opt/ros/jazzy/lib")]
+        roots=discovery_roots()
     if check is None:
         def check(path):
             result=subprocess.run(["ldd",str(path)],capture_output=True,text=True,timeout=15)
@@ -33,8 +45,8 @@ def preflight(world,roots=None,check=None):
     for name in required_plugins(world):
         candidates=library_candidates(name,roots)
         good=[str(p) for p in candidates if check(p)]
-        rows.append({"plugin":name,"libraries":good,"available":bool(good)})
-    return {"dependencies_available":all(r["available"] for r in rows),"plugins":rows,"plugin_initialization_validated":False,"physics_validated":False,"motion_authorized":False}
+        rows.append({"plugin":name,"libraries":good,"candidates":[str(p) for p in candidates],"available":bool(good),"status":"available" if good else "unresolved_dependencies" if candidates else "library_not_found"})
+    return {"search_roots":[str(p) for p in roots],"dependencies_available":all(r["available"] for r in rows),"plugins":rows,"plugin_initialization_validated":False,"physics_validated":False,"motion_authorized":False}
 
 def main():
     if len(sys.argv)!=2:raise SystemExit("usage: physics_dependencies WORLD.sdf")
