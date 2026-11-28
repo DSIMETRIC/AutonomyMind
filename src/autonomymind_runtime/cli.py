@@ -94,6 +94,7 @@ def main():
     launch.add_argument("--model-name",required=True)
     launch.add_argument("--output",required=True)
     launch.add_argument("--domain",type=int,default=84)
+    launch.add_argument("--control-probe",action="store_true",help="isolated simulator actuator characterization, not autonomous execution")
     a=p.parse_args()
     if a.cmd=="models":
         from .physical_models import PhysicalRegistry,import_manifest,draft_reference
@@ -106,7 +107,7 @@ def main():
             elif a.action=="prepare-launch":
                 from .physical_launch import prepare
                 registry=PhysicalRegistry(a.registry,a.root)
-                result=prepare(registry.inspect(a.id),a.root,a.output,a.model_name,a.domain)
+                result=prepare(registry.inspect(a.id),a.root,a.output,a.model_name,a.domain,a.control_probe)
             else:
                 registry=PhysicalRegistry(a.registry,a.root)
                 result=registry.list() if a.action=="list" else getattr(registry,a.action)(a.id)

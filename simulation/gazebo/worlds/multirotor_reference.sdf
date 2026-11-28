@@ -19,7 +19,7 @@
    </plugin>
   </model>
   <model name="drone">
-   <static>false</static><pose>0 0 3 0 0 0</pose>
+   <static>false</static><pose>0 3 0.08 0 0 0</pose>
    <link name="base_link"><inertial><mass>1.0</mass><inertia><ixx>.025</ixx><iyy>.025</iyy><izz>.045</izz></inertia></inertial>
     <collision name="collision"><pose>0 0 0 0 0 0</pose><geometry><box><size>0.5 0.5 0.15</size></box></geometry></collision>
     <visual name="body"><pose>0 0 0 0 0 0</pose><geometry><box><size>0.5 0.5 0.15</size></box></geometry><material><ambient>0.1 0.8 0.4 1</ambient><diffuse>0.1 0.8 0.4 1</diffuse></material></visual>

@@ -36,3 +36,5 @@ Obstacle avoidance third attempt (47e1e94): operator-reported failure after 42 c
 Obstacle avoidance fourth attempt (f6f8e9c): operator-reported PASS, target (7,0), final (6.8649952658,0.2610795636,-6.9712e-8), error 0.2939197455 m, 447 cycles, sampled path 10.602742874 m, minimum forward scan 2.276035786 m, 447 cycles with additional remote evidence, 36 with different local/shared routes, stationary final. Incomplete coverage; static drone, no independent contact audit or executed local-only comparison.
 
 PMIF operator report (294bd85): generated Gazebo world and read-only ROS bridge delivered drone odometry (world_enu, drone/base_link, sim time 11.8 s, z 0.6749990135 m, zero twist). Not a hover PASS. Gazebo reported missing shared library gz-sim-multicopter-velocity-control-system. The corrected library name and dependency preflight require rerun.
+
+PMIF operator report (2b5dc5a): all six required plugin libraries resolved; native Gazebo discovery showed one Twist subscriber and four Actuators subscribers. No publishers observed on either topic. Interface discovery only, no thrust or flight demonstrated.
