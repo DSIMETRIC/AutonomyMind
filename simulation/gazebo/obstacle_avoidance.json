@@ -53,5 +53,6 @@
   "memory_s": 120,
   "stall_cycles": 35,
   "max_candidate_attempts": 5,
-  "planning_clearance_m": 2.1
+  "planning_clearance_m": 2.1,
+  "require_scan_status": true
 }

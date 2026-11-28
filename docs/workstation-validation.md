@@ -30,3 +30,5 @@ Dynamic execution: operator-reported PASS (a2a5a51), 24 cycles, final (0.7541202
 Obstacle avoidance first attempt (ce8bc26): operator-reported failure to reach target, sensor_or_settle_stop, 59 cycles, 1.9280649254 m net displacement, 1.9418198015 m sampled path, 1.3766226768 m minimum forward scan, 4.0787197644 m remaining, stationary final. All 59 cycles had remote additional evidence and different local/shared routes. Consistent with the existing 1.4 m scan gate; not a successful bypass or proof of collision-free motion.
 
 Obstacle avoidance second attempt (7dfc657): operator-reported failure before movement, shared route or local candidate unavailable, 0 cycles, 6 m remaining, minimum forward scan 3.3002016544 m, stationary final. Goal blockage suspected given the expanded envelope, but no detailed planner diagnostics were recorded.
+
+Obstacle avoidance third attempt (47e1e94): operator-reported failure after 42 cycles, missing fresh occupied evidence from at least one source, final (1.1623035029,0.2909557697,-6.8862e-8), goal (7,0), remaining 5.8449427415 m. No specific source identified. No bypass demonstrated.

@@ -30,6 +30,8 @@ class Producer(Node):
         if not all(math.isfinite(x) for x in (p.x,p.y,p.z,q.x,q.y,q.z,q.w,v.x,v.y,v.z,w.x,w.y,w.z)):return
         if abs(q.x)>.05 or abs(q.y)>.05 or abs(q.x*q.x+q.y*q.y+q.z*q.z+q.w*q.w-1)>.001 or math.hypot(v.x,v.y,v.z)>.05 or math.hypot(w.x,w.y,w.z)>.05:return
         yaw=math.atan2(2*(q.w*q.z+q.x*q.y),1-2*(q.y*q.y+q.z*q.z))
+        valid=sum(math.isfinite(r) and s.range_min<=r<=s.range_max or r==math.inf for r in s.ranges)
+        if not s.ranges or valid<len(s.ranges)*.9 or not all(math.isfinite(x) for x in (s.range_min,s.range_max,s.angle_min,s.angle_increment)) or not 0<s.range_min<s.range_max or s.angle_increment<=0:return
         hits=project_scan(s.ranges,s.angle_min,s.angle_increment,s.range_min,s.range_max,(p.x,p.y,p.z,yaw),tuple(self.a.offset))
         # One representative return per 0.25 m cell, capped to 48 nearest cells.
         cells={}
@@ -41,6 +43,8 @@ class Producer(Node):
         for cell,(_,point) in sorted(cells.items(),key=lambda x:x[1][0])[:48]:
             payload={"observation_id":":".join(map(str,cell)),"timestamp_s":now,"frame_id":"world_enu","position_m":point,"velocity_mps":[0.,0.,0.],"velocity_known":False,"confidence":1.,"uncertainty_m":.2,"label":"lidar_surface_return","simulation_stamp_s":stamp(s),"source":"gazebo_gpu_lidar"}
             self.pub.publish(String(data=encode(envelope(self.a.id,"*","world.observation",payload,now,2))))
+        status={"member_id":"lidar:"+self.a.id,"timestamp_s":now,"frame_id":"world_enu","position_m":[p.x,p.y,p.z],"velocity_mps":[v.x,v.y,v.z],"uncertainty_m":.2,"available":True,"sensor_kind":"stationary_lidar_scan","simulation_stamp_s":stamp(s),"valid_beams":valid,"beam_count":len(s.ranges),"hit_cells":min(len(cells),48)}
+        self.pub.publish(String(data=encode(envelope(self.a.id,"*","world.member",status,now,2))))
         self.last=stamp(s)
 
 def main():

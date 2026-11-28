@@ -15,6 +15,7 @@ from autonomymind_interfaces.srv import AssessSimulationTrajectory as S
 from autonomymind_runtime.dds_protocol import envelope,encode,decode,PeerDirectory,Receiver
 from autonomymind_runtime.navigation import Pose2
 from autonomymind_runtime.collaborative_navigation import propose
+from autonomymind_runtime.sensor_status import scan_status
 
 def main():
     parser=argparse.ArgumentParser();parser.add_argument("--scenario",default="/gazebo/dynamic_execution.json");parser.add_argument("--output",default="/gazebo/outbox/dynamic_execution.json");args=parser.parse_args()
@@ -79,6 +80,9 @@ def main():
             if k=="rover" and -1e-4<=m.pose.pose.position.z<0:m.pose.pose.position.z=0.
             result[k]=m
         return result
+    def fresh_rover(snap,now,since):
+        if cfg.get("require_scan_status"):return bool(scan_status(snap,now,{"rover"},since))
+        return any(r["sender"]=="rover" and since<=r["source_time"]<=now and now<r["expires"] for r in snap["observations"])
     trace=[];rejections=[];positions=[];reason="not_started";start=None;scan_min=None;planning_diagnostic=None
     try:
         if not wait(lambda:scan_ok() and cmd.get_subscription_count()>0 and ready() and directory.discover("shared_world",time.monotonic()) and "reservations" in directory.discover("trajectory_reservations",time.monotonic()) and client.service_is_ready() and odom.get_subscription_count()>0,90):raise RuntimeError("inputs unavailable")
@@ -111,9 +115,9 @@ def main():
                         wait(lambda:False,.2);continue
                     planning_diagnostic={k:result[k] for k in ("planning_status","start_traversable","goal_traversable","effective_clearance_m","world_revision")}
                     planning_diagnostic.update(local_route_cells=len(result["local_route"]),shared_route_cells=len(result["shared_route"]),candidate_count=len(result["candidates"]),remote_additional_cells=result["remote_additional_cells"])
-                    if result["candidates"] and any(r["sender"]=="rover" and r["source_time"]>=settled_wall for r in snap["observations"]):break
+                    if result["candidates"] and fresh_rover(snap,time.time(),settled_wall):break
                     wait(lambda:False,.2)
-                if not result or not result["candidates"] or not any(r["sender"]=="rover" and r["source_time"]>=settled_wall for r in snap["observations"]):raise RuntimeError("shared route or local candidate unavailable: "+json.dumps(planning_diagnostic,sort_keys=True))
+                if not result or not result["candidates"] or not fresh_rover(snap,time.time(),settled_wall):raise RuntimeError("shared route or local candidate unavailable: "+json.dumps(planning_diagnostic,sort_keys=True))
                 candidates=[c for c in result.pop("candidates") if c.velocity>0 or abs(c.yaw_rate)>0]
                 accepted=False
                 for candidate in candidates[:cfg.get("max_candidate_attempts",1)]:
@@ -155,6 +159,7 @@ def main():
                 if not accepted:reason="no_accepted_candidate";break
                 if not ready() or not scan_ok() or time.time()-evaluated>=2 or math.dist(pos(latest["rover"][0]),p)>.025:
                     reason="state_or_evidence_changed";break
+                if cfg.get("require_scan_status") and set(scan_status(snap,time.time(),{"rover","drone"}))!={"rover","drone"}:raise RuntimeError("scan status expired before pulse")
                 pulse=min(.2,q.sample_dt_s)
                 trace.append({"cycle":cycle,"position":p,"world_revision":snap["revision"],"reservation_revision":plan["revision"],"rta_sequence":q.sequence,"remote_additional_cells":result["remote_additional_cells"],"route":result["shared_route"],"local_route":result["local_route"],"yaw_rad":pose.yaw,"local_route_differs":result["local_route"]!=result["shared_route"],"velocity":candidate.velocity,"yaw_rate":candidate.yaw_rate,"pulse_s":pulse,"rta_reason":a.reason})
                 send(candidate.velocity,candidate.yaw_rate)

@@ -3,6 +3,7 @@ import math
 from dataclasses import replace
 from .navigation import OccupancyGrid,Pose2,NavigationProfile,global_path,local_candidates
 from .collaborative_evidence import occupied_sources
+from .sensor_status import scan_status
 
 def propose(snapshot,now,pose,config):
     grid=OccupancyGrid(**config["map"])
@@ -12,7 +13,12 @@ def propose(snapshot,now,pose,config):
     own={c for c,s in cells.items() if config["local_source"] in s}
     remote={c for c,s in cells.items() if set(config["remote_sources"])&s}
     fresh=occupied_sources(snapshot,grid,now)
-    if not any(config["local_source"] in s for s in fresh.values()) or not any(set(config["remote_sources"])&s for s in fresh.values()):raise ValueError("both fresh sensor sources required")
+    if config.get("require_scan_status"):
+        sources={config["local_source"],*config["remote_sources"]}
+        missing=sources-set(scan_status(snapshot,now,sources))
+        if missing:raise ValueError("missing fresh scan status: "+",".join(sorted(missing)))
+        if not own or not remote:raise ValueError("missing retained occupied evidence from one or more sources")
+    elif not any(config["local_source"] in s for s in fresh.values()) or not any(set(config["remote_sources"])&s for s in fresh.values()):raise ValueError("both fresh sensor sources required")
     profile=NavigationProfile(**config["profile"])
     # Use identical inflated clearance in global and local checks.
     # Optional conservative omnidirectional planning envelope for the forward
