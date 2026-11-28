@@ -25,8 +25,11 @@ def propose(snapshot,now,pose,config):
     grid.occupied=own
     before=global_path(grid,(pose.x,pose.y),config["goal"],clearance)
     grid.occupied=own|remote
+    start_allowed=grid.traversable(grid.cell(pose.x,pose.y),clearance)
+    goal_allowed=grid.traversable(grid.cell(*config["goal"]),clearance)
     route=global_path(grid,(pose.x,pose.y),config["goal"],clearance)
     candidates=local_candidates(grid,pose,route[1],profile) if len(route)>1 else []
-    return {"world_revision":snapshot["revision"],"local_route":before,"shared_route":route,"remote_additional_cells":len(remote-own),
+    status="start_blocked" if not start_allowed else "goal_blocked" if not goal_allowed else "no_global_route" if not route else "no_local_candidate" if not candidates else "candidate_available"
+    return {"planning_status":status,"start_traversable":start_allowed,"goal_traversable":goal_allowed,"effective_clearance_m":clearance,"world_revision":snapshot["revision"],"local_route":before,"shared_route":route,"remote_additional_cells":len(remote-own),
             "occupied_cells":[{"cell":list(c),"sources":sorted(cells[c]),"center":grid.center(c)} for c in sorted(grid.occupied)],
             "candidates":candidates,"coverage_complete":False,"motion_authorized":False}

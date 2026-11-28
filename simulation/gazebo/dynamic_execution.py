@@ -79,7 +79,7 @@ def main():
             if k=="rover" and -1e-4<=m.pose.pose.position.z<0:m.pose.pose.position.z=0.
             result[k]=m
         return result
-    trace=[];rejections=[];positions=[];reason="not_started";start=None;scan_min=None
+    trace=[];rejections=[];positions=[];reason="not_started";start=None;scan_min=None;planning_diagnostic=None
     try:
         if not wait(lambda:scan_ok() and cmd.get_subscription_count()>0 and ready() and directory.discover("shared_world",time.monotonic()) and "reservations" in directory.discover("trajectory_reservations",time.monotonic()) and client.service_is_ready() and odom.get_subscription_count()>0,90):raise RuntimeError("inputs unavailable")
         world=directory.discover("shared_world",time.monotonic())[0]
@@ -105,11 +105,15 @@ def main():
                     try:
                         evidence=memory.update(snap,evaluated) if cfg.get("memory_s") else snap
                         result=propose(evidence,evaluated,pose,cfg)
-                    except ValueError:
+                    except ValueError as exc:
+                        planning_diagnostic={"status":"invalid_or_missing_evidence","reason":str(exc)}
+                        result=None
                         wait(lambda:False,.2);continue
+                    planning_diagnostic={k:result[k] for k in ("planning_status","start_traversable","goal_traversable","effective_clearance_m","world_revision")}
+                    planning_diagnostic.update(local_route_cells=len(result["local_route"]),shared_route_cells=len(result["shared_route"]),candidate_count=len(result["candidates"]),remote_additional_cells=result["remote_additional_cells"])
                     if result["candidates"] and any(r["sender"]=="rover" and r["source_time"]>=settled_wall for r in snap["observations"]):break
                     wait(lambda:False,.2)
-                if not result or not result["candidates"] or not any(r["sender"]=="rover" and r["source_time"]>=settled_wall for r in snap["observations"]):raise RuntimeError("shared route or local candidate unavailable")
+                if not result or not result["candidates"] or not any(r["sender"]=="rover" and r["source_time"]>=settled_wall for r in snap["observations"]):raise RuntimeError("shared route or local candidate unavailable: "+json.dumps(planning_diagnostic,sort_keys=True))
                 candidates=[c for c in result.pop("candidates") if c.velocity>0 or abs(c.yaw_rate)>0]
                 accepted=False
                 for candidate in candidates[:cfg.get("max_candidate_attempts",1)]:
@@ -162,7 +166,7 @@ def main():
         final_pos=pos(latest["rover"][0]);v=latest["rover"][0].twist.twist.linear;w=latest["rover"][0].twist.twist.angular
         result={"source":"gazebo_stop_observe_replan_reference","stop_reason":reason,"start":start,"final":final_pos,"goal":cfg["goal"],"distance_to_goal_m":math.dist(final_pos[:2],cfg["goal"]),"displacement_m":math.dist(start,final_pos),"cycles":len(trace),"stationary_final":ready() and math.hypot(v.x,v.y,v.z)<.05 and math.hypot(w.x,w.y,w.z)<.05,"physical_hardware":False,"coverage_complete":False,"trace":trace}
         positions.append(final_pos)
-        result.update(sampled_path_length_m=sum(math.dist(a,b) for a,b in zip(positions,positions[1:])),min_forward_scan_m=scan_min,rejections=rejections,observed_positions=positions,cycles_with_remote_evidence=sum(t["remote_additional_cells"]>0 for t in trace),route_comparison_cycles=sum(t.get("local_route_differs",False) for t in trace))
+        result.update(planning_diagnostic=planning_diagnostic,sampled_path_length_m=sum(math.dist(a,b) for a,b in zip(positions,positions[1:])),min_forward_scan_m=scan_min,rejections=rejections,observed_positions=positions,cycles_with_remote_evidence=sum(t["remote_additional_cells"]>0 for t in trace),route_comparison_cycles=sum(t.get("local_route_differs",False) for t in trace))
         out=Path(args.output);out.parent.mkdir(parents=True,exist_ok=True);out.write_text(json.dumps(result,indent=2,allow_nan=False)+"\n")
         print(json.dumps({k:v for k,v in result.items() if k not in ("trace","observed_positions","rejections")},indent=2))
         if reason!="target_reached" or not result["stationary_final"] or len(trace)<2 or result["displacement_m"]<.1:raise RuntimeError("dynamic execution acceptance failed")

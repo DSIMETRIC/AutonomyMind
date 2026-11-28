@@ -9,7 +9,7 @@
     ]
   },
   "goal": [
-    6,
+    7,
     0
   ],
   "local_source": "rover",
@@ -49,7 +49,7 @@
     }
   ],
   "goal_tolerance_m": 0.3,
-  "max_cycles": 350,
+  "max_cycles": 500,
   "memory_s": 120,
   "stall_cycles": 35,
   "max_candidate_attempts": 5,

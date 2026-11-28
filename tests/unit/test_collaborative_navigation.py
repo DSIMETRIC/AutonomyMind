@@ -27,3 +27,17 @@ class NavigationTests(unittest.TestCase):
         wide=propose(snap,11,pose,cfg)
         self.assertTrue(wide["shared_route"])
         self.assertNotEqual(base["shared_route"],wide["shared_route"])
+
+    def test_blocked_goal_diagnostic(self):
+        def record(sender,x,y):
+            return {"sender":sender,"source_time":10,"expires":12,"payload":{"label":"lidar_surface_return","frame_id":"world_enu","position_m":[x,y,0]}}
+        snap={"frame_id":"world_enu","revision":1,"observations":[record("rover",4.125,.125),record("drone",4.125,-2.875)]}
+        cfg={"map":{"width":80,"height":80,"resolution":.25,"origin":[-10,-10]},"goal":[6,0],"local_source":"rover","remote_sources":["drone"],"map_prior":"synthetic_free_reference","planning_clearance_m":2.1,"profile":{"radius_m":.5,"margin_m":.15,"speed_mps":.2,"max_yaw_rate_rad_s":.5,"horizon_s":1,"dt_s":.25,"velocity_samples":3,"yaw_samples":5}}
+        blocked=propose(snap,11,Pose2(0,0,0),cfg)
+        self.assertEqual(blocked["planning_status"],"goal_blocked")
+        self.assertFalse(blocked["goal_traversable"])
+        cfg["goal"]=[7,0]
+        feasible=propose(snap,11,Pose2(0,0,0),cfg)
+        self.assertTrue(feasible["goal_traversable"])
+        self.assertTrue(feasible["shared_route"])
+        self.assertFalse(feasible["motion_authorized"])
