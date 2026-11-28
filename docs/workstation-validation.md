@@ -22,3 +22,5 @@ DDS reservation probe: operator-reported PASS, 3 members, 1 initial conflict, 3 
 Integrated stationary preview: operator-reported PASS after float64 conversion fix a8a3383. Two zero-delay reservations and two accepted C++ assessments, rover (0,0,0) to (1,0,0), drone (0,0,3) to (1,0,3), duration 2 s each. No motion; coverage incomplete.
 
 Rover execution gate: operator-reported PASS, target_reached, displacement 0.5106645324759902 m, 12 pulses, stationary_final true, no physical hardware. Static drone; watchdog/bridge failure injection not performed.
+
+Collaborative navigation preview: operator-reported PASS after lease fix 3cf4477, world revision 17, four remote additional cells, reservation revision 1, reference-rover-v1 accepted, no motion and incomplete coverage.

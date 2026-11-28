@@ -1,0 +1,23 @@
+# Overlay on collaborative-perception and collaborative-navigation; simulator only.
+services:
+  bridge:
+    command: ["bash","-lc","source /opt/ros/jazzy/setup.bash && ros2 run ros_gz_bridge parameter_bridge --ros-args -p config_file:=/gazebo/dynamic_execution_bridge.yaml"]
+  navigation-reservations:
+    command: ["bash","-lc","source /opt/ros/jazzy/setup.bash && PYTHONPATH=/opt/autonomymind/src:$$PYTHONPATH python3 -m autonomymind_runtime.reservation_agent --scenario /gazebo/dynamic_execution.json --output /gazebo/outbox/dynamic_reservations.json"]
+  watchdog:
+    image: autonomymind/gazebo:dev
+    network_mode: host
+    ipc: host
+    environment:
+      ROS_DOMAIN_ID: "81"
+    command: ["bash","-lc","source /opt/ros/jazzy/setup.bash && python3 /gazebo/evasion_watchdog.py"]
+  dynamic-execution:
+    image: autonomymind/gazebo:dev
+    network_mode: host
+    ipc: host
+    environment:
+      ROS_DOMAIN_ID: "81"
+    profiles: ["test"]
+    command: ["bash","-lc","source /opt/ros/jazzy/setup.bash && source /workspace/install/setup.bash && PYTHONPATH=/opt/autonomymind/src:$$PYTHONPATH python3 /gazebo/dynamic_execution.py"]
+    volumes: ["./outbox:/gazebo/outbox"]
+    depends_on: [navigation-rta,navigation-reservations,world,rover-sensor,drone-sensor,bridge,watchdog]

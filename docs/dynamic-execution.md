@@ -1,0 +1,5 @@
+# Stop-observe-replan Gazebo reference
+
+Reuses the collaborative navigation pipeline in bounded cycles. After stopping, wait for stationary odometry and fresh rover evidence acquired after settling; then plan A*, sample local controls, reserve the exact samples and obtain a rover RTA assessment. Request a short pulse through the existing LiDAR relay only after checking the active revision, state and scan. The drone remains stationary. Default goal (1,0) is a short integration smoke test, not obstacle bypass; configurable, no intermediate waypoints. No physical hardware, no simultaneous motion, no validated free-space coverage. Watchdog and bridge failures may latch a command; trusted isolated simulator only. The RTA accepts approximate sampled dynamics and stationary threats. Relay is not a hard real-time safety gate and does not independently verify the RTA or reservation. No deliberate fault injection. Stop the stack after the test. Live execution and tests pending.
+
+Output: simulation/gazebo/outbox/dynamic_execution.json.
