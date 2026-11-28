@@ -1,5 +1,6 @@
 """Gazebo-only stop/observe/replan reference; no physical hardware."""
 import copy
+import argparse
 import json
 import math
 import time
@@ -16,7 +17,10 @@ from autonomymind_runtime.navigation import Pose2
 from autonomymind_runtime.collaborative_navigation import propose
 
 def main():
-    cfg=json.loads(Path("/gazebo/dynamic_execution.json").read_text())
+    parser=argparse.ArgumentParser();parser.add_argument("--scenario",default="/gazebo/dynamic_execution.json");parser.add_argument("--output",default="/gazebo/outbox/dynamic_execution.json");args=parser.parse_args()
+    cfg=json.loads(Path(args.scenario).read_text())
+    from autonomymind_runtime.obstacle_memory import StaticEvidenceMemory
+    memory=StaticEvidenceMemory(cfg.get("memory_s",0))
     rclpy.init();n=rclpy.create_node("collaborative_dynamic_execution")
     latest={};replies={};directory=PeerDirectory();receiver=Receiver("dynamic_execution",{"world.snapshot","reservation.reply"})
     def stamp(m):return m.header.stamp.sec+m.header.stamp.nanosec*1e-9
@@ -35,6 +39,8 @@ def main():
         if scan is None or time.monotonic()-scan[1]>.6:return False
         s=scan[0]
         vals=[min(r,s.range_max) for i,r in enumerate(s.ranges) if abs(s.angle_min+i*s.angle_increment)<.8 and (r==math.inf or math.isfinite(r) and s.range_min<=r<=s.range_max)]
+        nonlocal scan_min
+        if vals:scan_min=min(vals) if scan_min is None else min(scan_min,min(vals))
         return bool(vals) and min(vals)>1.4
     qos=QoSProfile(depth=128,reliability=ReliabilityPolicy.RELIABLE)
     pub=n.create_publisher(String,"/autonomymind_agents/events",qos)
@@ -73,7 +79,7 @@ def main():
             if k=="rover" and -1e-4<=m.pose.pose.position.z<0:m.pose.pose.position.z=0.
             result[k]=m
         return result
-    trace=[];reason="not_started";start=None
+    trace=[];rejections=[];positions=[];reason="not_started";start=None;scan_min=None
     try:
         if not wait(lambda:scan_ok() and cmd.get_subscription_count()>0 and ready() and directory.discover("shared_world",time.monotonic()) and "reservations" in directory.discover("trajectory_reservations",time.monotonic()) and client.service_is_ready() and odom.get_subscription_count()>0,90):raise RuntimeError("inputs unavailable")
         world=directory.discover("shared_world",time.monotonic())[0]
@@ -84,6 +90,9 @@ def main():
             if not wait(lambda:ready() and scan_ok() and all(math.hypot(m.twist.twist.linear.x,m.twist.twist.linear.y,m.twist.twist.linear.z)<.05 and math.hypot(m.twist.twist.angular.x,m.twist.twist.angular.y,m.twist.twist.angular.z)<.05 for m,_ in latest.values()),3):
                 reason="sensor_or_settle_stop";break
             settled_wall=time.time()
+            observed=pos(latest["rover"][0]);positions.append(observed)
+            if cfg.get("stall_cycles") and len(positions)>cfg["stall_cycles"] and max(math.dist(observed,x) for x in positions[-cfg["stall_cycles"]:])<.08:
+                reason="no_progress";break
             if math.dist(pos(latest["rover"][0])[:2],cfg["goal"])<=cfg["goal_tolerance_m"]:
                 reason="target_reached";break
             try:
@@ -93,49 +102,57 @@ def main():
                     initial=capture();ego=initial["rover"];p=pos(ego);q0=ego.pose.pose.orientation
                     pose=Pose2(p[0],p[1],math.atan2(2*(q0.w*q0.z+q0.x*q0.y),1-2*(q0.y*q0.y+q0.z*q0.z)))
                     snap=ask(world,"world.query",{});evaluated=time.time()
-                    try:result=propose(snap,evaluated,pose,cfg)
+                    try:
+                        evidence=memory.update(snap,evaluated) if cfg.get("memory_s") else snap
+                        result=propose(evidence,evaluated,pose,cfg)
                     except ValueError:
                         wait(lambda:False,.2);continue
                     if result["candidates"] and any(r["sender"]=="rover" and r["source_time"]>=settled_wall for r in snap["observations"]):break
                     wait(lambda:False,.2)
                 if not result or not result["candidates"] or not any(r["sender"]=="rover" and r["source_time"]>=settled_wall for r in snap["observations"]):raise RuntimeError("shared route or local candidate unavailable")
-                candidate=next((c for c in result.pop("candidates") if c.velocity>0 or abs(c.yaw_rate)>0),None)
-                if candidate is None:raise RuntimeError("no nonstationary candidate")
-                points=[[float(t),float(x),float(y),float(p[2])] for t,x,y,_ in candidate.points]
-                drone=pos(initial["drone"]);duration=points[-1][0]
-                rows=[{**r,"points":points if r["member"]=="rover" else [[0.,*drone],[duration,*drone]]} for r in cfg["requests"]]
-                state=ask("reservations","reservation.query",{})
-                plan=ask("reservations","reservation.submit",{"frame_id":"world_enu","expected_revision":state["revision"],"requests":rows})
-                if plan.get("status")!="scheduled" or plan.get("motion_authorized") is not False:raise RuntimeError("reservation rejected: "+json.dumps(plan,sort_keys=True))
-                reserved={r["member"]:r for r in plan["reservations"]}
-                if set(reserved)!={r["member"] for r in rows} or any(reserved[r["member"]]["delay_s"]!=0 or any(reserved[r["member"]][k]!=v for k,v in r.items()) for r in rows):raise RuntimeError("reservation mismatch")
-                current=capture()
-                if any(math.dist(pos(current[k]),pos(initial[k]))>.025 for k in initial):raise RuntimeError("scene changed")
-                if time.time()-evaluated>=2:raise RuntimeError("evidence too old")
-                # Assess the exact sampled candidate relative to its original odometry.
-                q=S.Request();q.vehicle_id="sim-rover";q.frame_id="world_enu";q.sequence=time.time_ns()
-                q.odom_stamp_sec=ego.header.stamp.sec;q.odom_stamp_nanosec=ego.header.stamp.nanosec
-                q.sample_dt_s=float(points[1][0]-points[0][0])
-                q.x_m=[float(v[1]-p[0]) for v in points];q.y_m=[float(v[2]-p[1]) for v in points];q.z_m=[0.]*len(points)
-                q.peak_speed_mps=float(candidate.velocity);q.peak_yaw_rate_dps=math.degrees(abs(candidate.yaw_rate))
-                q.peak_accel_mps2=float(candidate.velocity/q.sample_dt_s);q.peak_jerk_mps3=q.peak_accel_mps2/q.sample_dt_s
-                q.environment_valid=True;q.communication_valid=True
-                threats=[(c["center"][0],c["center"][1],p[2]) for c in result["occupied_cells"]]+[drone]
-                if len(threats)>100:raise RuntimeError("RTA threat capacity exceeded")
-                for point in threats:
-                    q.threat_position_m.extend([float(b-a) for a,b in zip(p,point)]);q.threat_velocity_mps.extend([0.,0.,0.])
-                odom.publish(ego);wait(lambda:False,.06)
-                f=client.call_async(q)
-                if not wait(f.done,2) or f.result() is None:raise RuntimeError("RTA timeout")
-                a=f.result()
-                final=ask("reservations","reservation.query",{})
-                if not final["active"] or final["revision"]!=plan["revision"] or final["plan"]["expires_at"]<time.time()+.5:raise RuntimeError("reservation expired or superseded")
-                if a.sequence!=q.sequence or a.profile_id!="reference-rover-v1" or not a.recorded or a.reason!="reference_checks_passed":
-                    reason="rta_rejected";break
+                candidates=[c for c in result.pop("candidates") if c.velocity>0 or abs(c.yaw_rate)>0]
+                accepted=False
+                for candidate in candidates[:cfg.get("max_candidate_attempts",1)]:
+                    points=[[float(t),float(x),float(y),float(p[2])] for t,x,y,_ in candidate.points]
+                    drone=pos(initial["drone"]);duration=points[-1][0]
+                    rows=[{**r,"points":points if r["member"]=="rover" else [[0.,*drone],[duration,*drone]]} for r in cfg["requests"]]
+                    state=ask("reservations","reservation.query",{})
+                    plan=ask("reservations","reservation.submit",{"frame_id":"world_enu","expected_revision":state["revision"],"requests":rows})
+                    if plan.get("status")=="unscheduled" and plan.get("motion_authorized") is False:
+                        rejections.append({"cycle":cycle,"stage":"reservation","reply":plan});continue
+                    if plan.get("status")!="scheduled" or plan.get("motion_authorized") is not False:raise RuntimeError("reservation rejected: "+json.dumps(plan,sort_keys=True))
+                    reserved={r["member"]:r for r in plan["reservations"]}
+                    if set(reserved)!={r["member"] for r in rows} or any(reserved[r["member"]]["delay_s"]!=0 or any(reserved[r["member"]][k]!=v for k,v in r.items()) for r in rows):raise RuntimeError("reservation mismatch")
+                    current=capture()
+                    if any(math.dist(pos(current[k]),pos(initial[k]))>.025 for k in initial):raise RuntimeError("scene changed")
+                    if time.time()-evaluated>=2:raise RuntimeError("evidence too old")
+                    # Assess the exact sampled candidate relative to its original odometry.
+                    q=S.Request();q.vehicle_id="sim-rover";q.frame_id="world_enu";q.sequence=time.time_ns()
+                    q.odom_stamp_sec=ego.header.stamp.sec;q.odom_stamp_nanosec=ego.header.stamp.nanosec
+                    q.sample_dt_s=float(points[1][0]-points[0][0])
+                    q.x_m=[float(v[1]-p[0]) for v in points];q.y_m=[float(v[2]-p[1]) for v in points];q.z_m=[0.]*len(points)
+                    q.peak_speed_mps=float(candidate.velocity);q.peak_yaw_rate_dps=math.degrees(abs(candidate.yaw_rate))
+                    q.peak_accel_mps2=float(candidate.velocity/q.sample_dt_s);q.peak_jerk_mps3=q.peak_accel_mps2/q.sample_dt_s
+                    q.environment_valid=True;q.communication_valid=True
+                    threats=[(c["center"][0],c["center"][1],p[2]) for c in result["occupied_cells"]]+[drone]
+                    if len(threats)>100:raise RuntimeError("RTA threat capacity exceeded")
+                    for point in threats:
+                        q.threat_position_m.extend([float(b-a) for a,b in zip(p,point)]);q.threat_velocity_mps.extend([0.,0.,0.])
+                    odom.publish(ego);wait(lambda:False,.06)
+                    f=client.call_async(q)
+                    if not wait(f.done,2) or f.result() is None:raise RuntimeError("RTA timeout")
+                    a=f.result()
+                    final=ask("reservations","reservation.query",{})
+                    if not final["active"] or final["revision"]!=plan["revision"] or final["plan"]["expires_at"]<time.time()+.5:raise RuntimeError("reservation expired or superseded")
+                    if a.sequence!=q.sequence or a.profile_id!="reference-rover-v1":raise RuntimeError("RTA identity mismatch")
+                    if not a.recorded or a.reason!="reference_checks_passed":
+                        rejections.append({"cycle":cycle,"stage":"rta","reason":a.reason,"velocity":candidate.velocity,"yaw_rate":candidate.yaw_rate});continue
+                    accepted=True;break
+                if not accepted:reason="no_accepted_candidate";break
                 if not ready() or not scan_ok() or time.time()-evaluated>=2 or math.dist(pos(latest["rover"][0]),p)>.025:
                     reason="state_or_evidence_changed";break
                 pulse=min(.2,q.sample_dt_s)
-                trace.append({"cycle":cycle,"position":p,"world_revision":snap["revision"],"reservation_revision":plan["revision"],"rta_sequence":q.sequence,"remote_additional_cells":result["remote_additional_cells"],"route":result["shared_route"],"velocity":candidate.velocity,"yaw_rate":candidate.yaw_rate,"pulse_s":pulse,"rta_reason":a.reason})
+                trace.append({"cycle":cycle,"position":p,"world_revision":snap["revision"],"reservation_revision":plan["revision"],"rta_sequence":q.sequence,"remote_additional_cells":result["remote_additional_cells"],"route":result["shared_route"],"local_route_differs":result["local_route"]!=result["shared_route"],"velocity":candidate.velocity,"yaw_rate":candidate.yaw_rate,"pulse_s":pulse,"rta_reason":a.reason})
                 send(candidate.velocity,candidate.yaw_rate)
                 wait(lambda:not scan_ok() or not ready(),pulse)
                 send()
@@ -144,8 +161,10 @@ def main():
         send();wait(lambda:False,1.)
         final_pos=pos(latest["rover"][0]);v=latest["rover"][0].twist.twist.linear;w=latest["rover"][0].twist.twist.angular
         result={"source":"gazebo_stop_observe_replan_reference","stop_reason":reason,"start":start,"final":final_pos,"goal":cfg["goal"],"distance_to_goal_m":math.dist(final_pos[:2],cfg["goal"]),"displacement_m":math.dist(start,final_pos),"cycles":len(trace),"stationary_final":ready() and math.hypot(v.x,v.y,v.z)<.05 and math.hypot(w.x,w.y,w.z)<.05,"physical_hardware":False,"coverage_complete":False,"trace":trace}
-        out=Path("/gazebo/outbox/dynamic_execution.json");out.parent.mkdir(parents=True,exist_ok=True);out.write_text(json.dumps(result,indent=2,allow_nan=False)+"\n")
-        print(json.dumps({k:v for k,v in result.items() if k!="trace"},indent=2))
+        positions.append(final_pos)
+        result.update(sampled_path_length_m=sum(math.dist(a,b) for a,b in zip(positions,positions[1:])),min_forward_scan_m=scan_min,rejections=rejections,observed_positions=positions,cycles_with_remote_evidence=sum(t["remote_additional_cells"]>0 for t in trace),route_comparison_cycles=sum(t.get("local_route_differs",False) for t in trace))
+        out=Path(args.output);out.parent.mkdir(parents=True,exist_ok=True);out.write_text(json.dumps(result,indent=2,allow_nan=False)+"\n")
+        print(json.dumps({k:v for k,v in result.items() if k not in ("trace","observed_positions","rejections")},indent=2))
         if reason!="target_reached" or not result["stationary_final"] or len(trace)<2 or result["displacement_m"]<.1:raise RuntimeError("dynamic execution acceptance failed")
         print("PASS: Gazebo stop-observe-replan with shared evidence, reservations and RTA")
     finally:

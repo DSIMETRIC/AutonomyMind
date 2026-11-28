@@ -8,10 +8,11 @@ def propose(snapshot,now,pose,config):
     grid=OccupancyGrid(**config["map"])
     if config["map_prior"]!="synthetic_free_reference":raise ValueError("explicit reference prior required")
     grid.free={(x,y) for x in range(grid.width) for y in range(grid.height)}
-    cells=occupied_sources(snapshot,grid,now)
+    cells=occupied_sources(snapshot,grid,now,allow_retained=bool(config.get("memory_s")))
     own={c for c,s in cells.items() if config["local_source"] in s}
     remote={c for c,s in cells.items() if set(config["remote_sources"])&s}
-    if not own or not remote:raise ValueError("both fresh sensor sources required")
+    fresh=occupied_sources(snapshot,grid,now)
+    if not any(config["local_source"] in s for s in fresh.values()) or not any(set(config["remote_sources"])&s for s in fresh.values()):raise ValueError("both fresh sensor sources required")
     profile=NavigationProfile(**config["profile"])
     # Use identical inflated clearance in global and local checks.
     profile=replace(profile,margin_m=profile.margin_m+grid.resolution/math.sqrt(2))

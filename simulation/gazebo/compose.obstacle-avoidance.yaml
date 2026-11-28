@@ -1,0 +1,14 @@
+# Overlay on collaborative-perception, collaborative-navigation, dynamic-execution.
+services:
+  navigation-reservations:
+    command: ["bash","-lc","source /opt/ros/jazzy/setup.bash && PYTHONPATH=/opt/autonomymind/src:$$PYTHONPATH python3 -m autonomymind_runtime.reservation_agent --scenario /gazebo/obstacle_avoidance.json --output /gazebo/outbox/avoidance_reservations.json"]
+  obstacle-avoidance:
+    image: autonomymind/gazebo:dev
+    network_mode: host
+    ipc: host
+    environment:
+      ROS_DOMAIN_ID: "81"
+    profiles: ["test"]
+    command: ["bash","-lc","source /opt/ros/jazzy/setup.bash && source /workspace/install/setup.bash && PYTHONPATH=/opt/autonomymind/src:$$PYTHONPATH python3 /gazebo/dynamic_execution.py --scenario /gazebo/obstacle_avoidance.json --output /gazebo/outbox/obstacle_avoidance.json"]
+    volumes: ["./outbox:/gazebo/outbox"]
+    depends_on: [navigation-rta,navigation-reservations,world,rover-sensor,drone-sensor,bridge,watchdog]

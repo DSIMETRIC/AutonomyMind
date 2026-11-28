@@ -24,3 +24,5 @@ Integrated stationary preview: operator-reported PASS after float64 conversion f
 Rover execution gate: operator-reported PASS, target_reached, displacement 0.5106645324759902 m, 12 pulses, stationary_final true, no physical hardware. Static drone; watchdog/bridge failure injection not performed.
 
 Collaborative navigation preview: operator-reported PASS after lease fix 3cf4477, world revision 17, four remote additional cells, reservation revision 1, reference-rover-v1 accepted, no motion and incomplete coverage.
+
+Dynamic execution: operator-reported PASS (a2a5a51), 24 cycles, final (0.7541202373365906,0.1334373024653758,-6.831478136866598e-08), goal (1,0), distance 0.27975412664811705 m, net displacement 0.7658347380798527 m, stationary final, incomplete coverage, no physical hardware. No obstacle bypass demonstrated.
