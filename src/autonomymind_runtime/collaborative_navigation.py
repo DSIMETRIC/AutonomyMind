@@ -15,7 +15,12 @@ def propose(snapshot,now,pose,config):
     if not any(config["local_source"] in s for s in fresh.values()) or not any(set(config["remote_sources"])&s for s in fresh.values()):raise ValueError("both fresh sensor sources required")
     profile=NavigationProfile(**config["profile"])
     # Use identical inflated clearance in global and local checks.
-    profile=replace(profile,margin_m=profile.margin_m+grid.resolution/math.sqrt(2))
+    # Optional conservative omnidirectional planning envelope for the forward
+    # LiDAR stop gate. Never reduces the existing footprint clearance.
+    envelope=config.get("planning_clearance_m",0.)
+    if not math.isfinite(envelope) or envelope<0:raise ValueError("invalid planning clearance")
+    margin=max(profile.margin_m,envelope-profile.radius_m)
+    profile=replace(profile,margin_m=margin+grid.resolution/math.sqrt(2))
     clearance=profile.radius_m+profile.margin_m
     grid.occupied=own
     before=global_path(grid,(pose.x,pose.y),config["goal"],clearance)

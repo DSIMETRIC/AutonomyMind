@@ -13,3 +13,17 @@ class NavigationTests(unittest.TestCase):
         self.assertTrue(r["candidates"])
         self.assertFalse(r["motion_authorized"])
         with self.assertRaises(ValueError):propose(snap,12,Pose2(2.5,2.5,0),cfg)
+
+    def test_planning_envelope_never_reduces_clearance(self):
+        def record(sender,x,y):
+            return {"sender":sender,"source_time":10,"expires":12,"payload":{"label":"lidar_surface_return","frame_id":"world_enu","position_m":[x,y,0]}}
+        snap={"frame_id":"world_enu","revision":1,"observations":[record("rover",6,4),record("drone",6,6)]}
+        cfg={"map":{"width":48,"height":48,"resolution":.25,"origin":[0,0]},"goal":[9,4],"local_source":"rover","remote_sources":["drone"],"map_prior":"synthetic_free_reference","profile":{"radius_m":.5,"margin_m":.15,"speed_mps":.2,"max_yaw_rate_rad_s":.5,"horizon_s":1,"dt_s":.25,"velocity_samples":3,"yaw_samples":5}}
+        pose=Pose2(3,4,0)
+        base=propose(snap,11,pose,cfg)
+        cfg["planning_clearance_m"]=.1
+        self.assertEqual(base["shared_route"],propose(snap,11,pose,cfg)["shared_route"])
+        cfg["planning_clearance_m"]=2.1
+        wide=propose(snap,11,pose,cfg)
+        self.assertTrue(wide["shared_route"])
+        self.assertNotEqual(base["shared_route"],wide["shared_route"])

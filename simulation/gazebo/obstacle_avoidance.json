@@ -50,7 +50,8 @@
   ],
   "goal_tolerance_m": 0.3,
   "max_cycles": 350,
-  "memory_s": 30,
+  "memory_s": 120,
   "stall_cycles": 35,
-  "max_candidate_attempts": 5
+  "max_candidate_attempts": 5,
+  "planning_clearance_m": 2.1
 }

@@ -26,3 +26,5 @@ Rover execution gate: operator-reported PASS, target_reached, displacement 0.510
 Collaborative navigation preview: operator-reported PASS after lease fix 3cf4477, world revision 17, four remote additional cells, reservation revision 1, reference-rover-v1 accepted, no motion and incomplete coverage.
 
 Dynamic execution: operator-reported PASS (a2a5a51), 24 cycles, final (0.7541202373365906,0.1334373024653758,-6.831478136866598e-08), goal (1,0), distance 0.27975412664811705 m, net displacement 0.7658347380798527 m, stationary final, incomplete coverage, no physical hardware. No obstacle bypass demonstrated.
+
+Obstacle avoidance first attempt (ce8bc26): operator-reported failure to reach target, sensor_or_settle_stop, 59 cycles, 1.9280649254 m net displacement, 1.9418198015 m sampled path, 1.3766226768 m minimum forward scan, 4.0787197644 m remaining, stationary final. All 59 cycles had remote additional evidence and different local/shared routes. Consistent with the existing 1.4 m scan gate; not a successful bypass or proof of collision-free motion.

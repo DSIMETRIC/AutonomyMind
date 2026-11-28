@@ -88,7 +88,7 @@ def main():
         for cycle in range(cfg["max_cycles"]):
             send();wait(lambda:False,.6)
             if not wait(lambda:ready() and scan_ok() and all(math.hypot(m.twist.twist.linear.x,m.twist.twist.linear.y,m.twist.twist.linear.z)<.05 and math.hypot(m.twist.twist.angular.x,m.twist.twist.angular.y,m.twist.twist.angular.z)<.05 for m,_ in latest.values()),3):
-                reason="sensor_or_settle_stop";break
+                reason="odometry_stale" if not ready() else "lidar_stop_or_stale" if not scan_ok() else "settle_timeout";break
             settled_wall=time.time()
             observed=pos(latest["rover"][0]);positions.append(observed)
             if cfg.get("stall_cycles") and len(positions)>cfg["stall_cycles"] and max(math.dist(observed,x) for x in positions[-cfg["stall_cycles"]:])<.08:
@@ -152,7 +152,7 @@ def main():
                 if not ready() or not scan_ok() or time.time()-evaluated>=2 or math.dist(pos(latest["rover"][0]),p)>.025:
                     reason="state_or_evidence_changed";break
                 pulse=min(.2,q.sample_dt_s)
-                trace.append({"cycle":cycle,"position":p,"world_revision":snap["revision"],"reservation_revision":plan["revision"],"rta_sequence":q.sequence,"remote_additional_cells":result["remote_additional_cells"],"route":result["shared_route"],"local_route_differs":result["local_route"]!=result["shared_route"],"velocity":candidate.velocity,"yaw_rate":candidate.yaw_rate,"pulse_s":pulse,"rta_reason":a.reason})
+                trace.append({"cycle":cycle,"position":p,"world_revision":snap["revision"],"reservation_revision":plan["revision"],"rta_sequence":q.sequence,"remote_additional_cells":result["remote_additional_cells"],"route":result["shared_route"],"local_route":result["local_route"],"yaw_rad":pose.yaw,"local_route_differs":result["local_route"]!=result["shared_route"],"velocity":candidate.velocity,"yaw_rate":candidate.yaw_rate,"pulse_s":pulse,"rta_reason":a.reason})
                 send(candidate.velocity,candidate.yaw_rate)
                 wait(lambda:not scan_ok() or not ready(),pulse)
                 send()
