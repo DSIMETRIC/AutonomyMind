@@ -34,3 +34,5 @@ Obstacle avoidance second attempt (7dfc657): operator-reported failure before mo
 Obstacle avoidance third attempt (47e1e94): operator-reported failure after 42 cycles, missing fresh occupied evidence from at least one source, final (1.1623035029,0.2909557697,-6.8862e-8), goal (7,0), remaining 5.8449427415 m. No specific source identified. No bypass demonstrated.
 
 Obstacle avoidance fourth attempt (f6f8e9c): operator-reported PASS, target (7,0), final (6.8649952658,0.2610795636,-6.9712e-8), error 0.2939197455 m, 447 cycles, sampled path 10.602742874 m, minimum forward scan 2.276035786 m, 447 cycles with additional remote evidence, 36 with different local/shared routes, stationary final. Incomplete coverage; static drone, no independent contact audit or executed local-only comparison.
+
+PMIF operator report (294bd85): generated Gazebo world and read-only ROS bridge delivered drone odometry (world_enu, drone/base_link, sim time 11.8 s, z 0.6749990135 m, zero twist). Not a hover PASS. Gazebo reported missing shared library gz-sim-multicopter-velocity-control-system. The corrected library name and dependency preflight require rerun.

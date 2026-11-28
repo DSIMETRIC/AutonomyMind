@@ -21,3 +21,6 @@ python3 -m autonomymind_runtime.cli models prepare-launch gazebo-multirotor-refe
 docker compose -p pmif-drone -f /tmp/pmif-drone/compose.json up -d
 ```
 The image autonomymind/gazebo:dev must be built separately. Observe odometry with domain 84 in the bridge container. The experimental airborne drone can fall before any controller setpoint; this is not a hover test. Live telemetry adapter, sensor bridges, dynamics validation, RTA and execution gate remain pending.
+
+## Physics dependency preflight
+The generated Gazebo launch command checks each allowlisted SDF plugin against installed Harmonic shared libraries and runs ldd before starting gz sim. Missing/unresolved libraries block startup. This check is not a loader/class ABI or motor configuration test; inspect Gazebo logs after startup. The multicopter controller filename is corrected to gz-sim-multicopter-control-system. Regenerate the manifest and launch bundle after the asset digest changes. Use a fresh output directory and stop the old project first.

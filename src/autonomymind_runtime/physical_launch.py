@@ -4,7 +4,7 @@ from pathlib import Path
 from .physical_models import validate
 from .physical_assets import inspect_asset
 
-ALLOWED={"gz-sim-physics-system","gz-sim-user-commands-system","gz-sim-scene-broadcaster-system","gz-sim-odometry-publisher-system","gz-sim-multicopter-motor-model-system","gz-sim-multicopter-velocity-control-system","gz-sim-sensors-system","gz-sim-imu-system"}
+ALLOWED={"gz-sim-physics-system","gz-sim-user-commands-system","gz-sim-scene-broadcaster-system","gz-sim-odometry-publisher-system","gz-sim-multicopter-motor-model-system","gz-sim-multicopter-control-system","gz-sim-sensors-system","gz-sim-imu-system"}
 
 def prepare(m,root,output,model_name,domain=84):
     import xml.etree.ElementTree as ET
@@ -27,9 +27,9 @@ def prepare(m,root,output,model_name,domain=84):
     (output/"bridge.yaml").write_text(json.dumps(bridge,indent=2))
     env={"ROS_DOMAIN_ID":str(domain),"GZ_PARTITION":"pmif_"+m["id"]}
     common={"image":"autonomymind/gazebo:dev","environment":env,"volumes":["./:/pmif:ro"]}
-    services={"gazebo":{**common,"command":["bash","-lc","source /opt/ros/jazzy/setup.bash && gz sim -s -r /pmif/world.sdf"]},
+    services={"gazebo":{**common,"command":["bash","-lc","source /opt/ros/jazzy/setup.bash && python3 -m autonomymind_runtime.physics_dependencies /pmif/world.sdf && gz sim -s -r /pmif/world.sdf"]},
               "bridge":{**common,"command":["bash","-lc","source /opt/ros/jazzy/setup.bash && ros2 run ros_gz_bridge parameter_bridge --ros-args -p config_file:=/pmif/bridge.yaml"],"depends_on":["gazebo"]}}
     (output/"compose.json").write_text(json.dumps({"services":services},indent=2))
-    result={"model_id":m["id"],"model_name":model_name,"state_topic":m["interfaces"]["state"],"ros_domain":domain,"asset_sha256":m["asset"]["sha256"],"launch_bundle_prepared":True,"adapter_connected":False,"physics_validated":False,"motion_authorized":False}
+    result={"model_id":m["id"],"model_name":model_name,"state_topic":m["interfaces"]["state"],"ros_domain":domain,"asset_sha256":m["asset"]["sha256"],"launch_bundle_prepared":True,"dependency_preflight_required":True,"adapter_connected":False,"physics_validated":False,"motion_authorized":False}
     (output/"report.json").write_text(json.dumps(result,indent=2))
     return result

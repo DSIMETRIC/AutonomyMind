@@ -4,7 +4,7 @@ services:
     environment:
       ROS_DOMAIN_ID: "84"
       GZ_PARTITION: autonomymind_drone_reference
-    command: ["bash","-lc","source /opt/ros/jazzy/setup.bash && gz sim -s -r /gazebo/worlds/multirotor_reference.sdf"]
+    command: ["bash","-lc","source /opt/ros/jazzy/setup.bash && python3 -m autonomymind_runtime.physics_dependencies /gazebo/worlds/multirotor_reference.sdf && gz sim -s -r /gazebo/worlds/multirotor_reference.sdf"]
   bridge:
     environment:
       ROS_DOMAIN_ID: "84"
