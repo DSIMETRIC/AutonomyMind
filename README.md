@@ -222,7 +222,13 @@ Shared live stationary sensor evidence feeds A*, local trajectory sampling, DDS 
 
 ## License
 
-Repository code is distributed under Apache License 2.0; see LICENSE and NOTICE. Third-party components, datasets and models retain their own terms.
+AutonomyMind follows an **open-core model**.
+
+- **Community core:** the code published in this repository is distributed under the Apache License 2.0; see [LICENSE](LICENSE) and [NOTICE](NOTICE). Commercial use of this open-source code is permitted under that license.
+- **Commercial extensions:** DSIMETRIC may develop separately distributed proprietary modules, enterprise integrations, managed services and support under separate commercial terms. These extensions are not included in the public core unless explicitly released under Apache 2.0.
+- Third-party components, datasets and models retain their own terms. Existing Apache 2.0 rights are not restricted by this open-core model.
+
+Commercial extensions are a product strategy, not a claim that an enterprise edition is currently available.
 
 ## Physical Model Integration Framework
 
